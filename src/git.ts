@@ -3,7 +3,7 @@
  */
 
 import { existsSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -50,19 +50,35 @@ export class GitCommitFetcher {
   }
 
   /** Run a git log command and return its stdout, or null on failure. */
-  private runGitLog(repoPath: string, args: string[]): string | null {
-    const result = spawnSync("git", ["-C", repoPath, "log", ...args], {
-      encoding: "utf-8",
+  private runGitLog(repoPath: string, args: string[]): Promise<string | null> {
+    return new Promise((resolve) => {
+      const child = spawn("git", ["-C", repoPath, "log", ...args], {
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      let stdout = "";
+      let stderr = "";
+
+      child.stdout.setEncoding("utf-8");
+      child.stderr.setEncoding("utf-8");
+      child.stdout.on("data", (chunk: string) => { stdout += chunk; });
+      child.stderr.on("data", (chunk: string) => { stderr += chunk; });
+      child.on("error", (err) => {
+        console.error(`⚠️ Error reading git log in ${repoPath}: ${err.message}`);
+        resolve(null);
+      });
+      child.on("close", (code) => {
+        if (code !== 0) {
+          console.error(`⚠️ Error reading git log in ${repoPath}: ${stderr}`);
+          resolve(null);
+          return;
+        }
+        resolve(stdout);
+      });
     });
-    if (result.status !== 0) {
-      console.error(`⚠️ Error reading git log in ${repoPath}: ${result.stderr}`);
-      return null;
-    }
-    return result.stdout;
   }
 
   /** Get all commits from the current month for a repository. */
-  getCommitsForMonth(repoPath: string): Commit[] {
+  async getCommitsForMonth(repoPath: string): Promise<Commit[]> {
     if (!this.isGitRepo(repoPath)) {
       console.log(`⚠️ Skipping: ${repoPath} is not a valid git repository`);
       return [];
@@ -71,25 +87,12 @@ export class GitCommitFetcher {
     try {
       const monthStart = this.getMonthStart();
 
-      // Get only commit hashes first (faster).
-      const hashArgs = ["--since", monthStart, "--format=%H"];
-      if (this.maxCommits) {
-        hashArgs.unshift(`-${this.maxCommits}`);
-      }
-
-      const hashOutput = this.runGitLog(repoPath, hashArgs);
-      if (hashOutput === null) return [];
-
-      const hashes = hashOutput.trim().split("\n").filter(Boolean);
-      if (hashes.length === 0) return [];
-
-      // Then get full details for each commit.
       const args = ["--since", monthStart, "--pretty=format:%H|%an|%ae|%s|%ad", "--no-patch"];
-      if (this.maxCommits) {
+      if (this.maxCommits !== null) {
         args.unshift(`-${this.maxCommits}`);
       }
 
-      const output = this.runGitLog(repoPath, args);
+      const output = await this.runGitLog(repoPath, args);
       if (output === null) return [];
 
       const trimmed = output.trim();
@@ -141,7 +144,7 @@ export class GitCommitFetcher {
   }
 
   /** Fetch commits from all repositories. */
-  fetchAllRepos(repos: string[]): Commit[] {
+  async fetchAllRepos(repos: string[]): Promise<Commit[]> {
     const allCommits: Commit[] = [];
 
     // Filter valid repos first.
@@ -169,20 +172,28 @@ export class GitCommitFetcher {
     console.log(`📂 Processing ${validRepos.length} repositories...`);
     console.log(`   📅 Including commits from: ${this.getMonthStart()} to today`);
 
-    // Process each repo.
-    for (const repoPath of validRepos) {
-      const name = repoPath.split(/[\\/]/).pop() ?? repoPath;
-      console.log(`   🔍 Scanning: ${name}`);
-      const commits = this.getCommitsForMonth(repoPath);
+    const concurrency = Math.min(4, validRepos.length);
+    let nextRepo = 0;
 
-      if (commits.length > 0) {
-        allCommits.push(...commits);
-        console.log(`      ✅ Found ${commits.length} commit(s)`);
-      } else {
-        console.log("      ℹ️ No commits found");
+    const workers = Array.from({ length: concurrency }, async () => {
+      while (nextRepo < validRepos.length) {
+        const repoPath = validRepos[nextRepo++];
+        if (!repoPath) continue;
+
+        const name = repoPath.split(/[\\/]/).pop() ?? repoPath;
+        console.log(`   🔍 Scanning: ${name}`);
+        const commits = await this.getCommitsForMonth(repoPath);
+
+        if (commits.length > 0) {
+          allCommits.push(...commits);
+          console.log(`      ✅ Found ${commits.length} commit(s)`);
+        } else {
+          console.log("      ℹ️ No commits found");
+        }
       }
-    }
+    });
 
+    await Promise.all(workers);
     return allCommits;
   }
 }

@@ -1,0 +1,13 @@
+{
+  "google_sheet_url": "YOUR_APPS_SCRIPT_WEB_APP_URL",
+  "repositories": [
+    "/Users/your-name/Projects/my-app",
+    "/Users/your-name/Projects/another-repo"
+  ],
+  "settings": {
+    "max_commits_per_run": null,
+    "timeout": 300,
+    "retries": 2,
+    "timezone": "Asia/Kolkata"
+  }
+}

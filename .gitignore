@@ -1,3 +1,11 @@
+# Local application configuration
+config.json
+config.local.json
+
+# Apps Script local credentials/config
+.clasprc.json
+apps_script/.clasp.json
+
 # dependencies (bun install)
 node_modules
 

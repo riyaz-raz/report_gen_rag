@@ -15,7 +15,7 @@ function printHeader(prevMonth: boolean): void {
   console.log("🚀 Git Commit Logger");
   console.log("=".repeat(50));
   console.log(`📅 Logging commits for: ${month}`);
-  console.log("🔄 Mode: Clear sheet and replace with fresh data");
+  console.log("➕ Mode: Send commits without clearing existing sheet data");
   console.log("=".repeat(50));
 }
 
@@ -47,16 +47,11 @@ async function main(): Promise<void> {
   console.log("-".repeat(50));
 
   const fetcher = new GitCommitFetcher(maxCommits, prevMonth);
-  const allCommits = fetcher.fetchAllRepos(repositories);
+  const allCommits = await fetcher.fetchAllRepos(repositories);
 
   if (allCommits.length === 0) {
     console.log("\nℹ️ No commits found for this month");
-    console.log("   Sheet will be cleared (no data to add)");
-
-    // Still clear the sheet.
-    const sender = new SheetSender(sheetUrl, retries, timeout);
-    await sender.sendCommits([]);
-    console.log("\n📊 Sheet cleared successfully");
+    console.log("   Sheet left unchanged");
     console.log("=".repeat(50));
     console.log("🏁 Done!");
     return;
@@ -84,7 +79,7 @@ async function main(): Promise<void> {
     console.log(`💡 Try increasing 'timeout' in config (currently ${timeout}s)`);
     process.exit(1);
   } else {
-    console.log("📊 Sheet cleared successfully");
+    console.log("📊 No commits to send; sheet left unchanged");
   }
   console.log("🏁 Done!");
 }

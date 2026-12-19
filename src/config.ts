@@ -2,7 +2,7 @@
  * Configuration loading and validation.
  */
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 export interface Settings {
   max_commits_per_run?: number | null;
@@ -24,7 +24,10 @@ export class ConfigLoader {
   private readonly configPath: string;
   private config: Config | null = null;
 
-  constructor(configPath = "config.json") {
+  constructor(
+    configPath = process.env.CONFIG_PATH ??
+      (existsSync("config.local.json") ? "config.local.json" : "config.json")
+  ) {
     this.configPath = configPath;
   }
 
@@ -36,7 +39,7 @@ export class ConfigLoader {
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === "ENOENT") {
         console.error(`❌ Config file '${this.configPath}' not found!`);
-        console.error("📋 Please create config.json based on config.example.json");
+        console.error("📋 Create config.local.json from config.example.json, or set CONFIG_PATH");
         process.exit(1);
       }
       console.error(`❌ Error parsing config file: ${(err as Error).message}`);

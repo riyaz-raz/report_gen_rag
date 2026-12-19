@@ -8,7 +8,7 @@ interface SheetPayload {
   action: string;
   commits: Array<{
     repo: string;
-    hash: string;
+    full_hash: string;
     author: string;
     email: string;
     message: string;
@@ -38,8 +38,8 @@ export class SheetSender {
   /** Send commits to Google Sheets. Returns [successCount, totalCount]. */
   async sendCommits(commits: Commit[]): Promise<[number, number]> {
     if (commits.length === 0) {
-      console.log("📊 No commits to send. Sending empty update to clear sheet...");
-      return this.sendEmptyUpdate();
+      console.log("📊 No new commits to send. Leaving the sheet unchanged.");
+      return [0, 0];
     }
 
     console.log(`📤 Sending ${commits.length} commits to Google Sheets...`);
@@ -47,7 +47,7 @@ export class SheetSender {
 
     const commitData = commits.map((commit) => ({
       repo: commit.repo,
-      hash: commit.hash,
+      full_hash: commit.full_hash,
       author: commit.author,
       email: commit.email,
       message: commit.message,
@@ -55,12 +55,6 @@ export class SheetSender {
     }));
 
     const payload: SheetPayload = { action: "update_commits", commits: commitData };
-    return this.sendRequest(payload);
-  }
-
-  /** Send an empty update to clear the sheet. */
-  private async sendEmptyUpdate(): Promise<[number, number]> {
-    const payload: SheetPayload = { action: "update_commits", commits: [] };
     return this.sendRequest(payload);
   }
 

@@ -1,0 +1,49 @@
+name: Deploy Apps Script
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps_script/**"
+      - ".github/workflows/deploy-apps-script.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install clasp
+        run: npm install --global @google/clasp
+
+      - name: Configure clasp
+        env:
+          CLASP_CREDENTIALS: ${{ secrets.CLASP_CREDENTIALS }}
+          SCRIPT_ID: ${{ vars.APPS_SCRIPT_ID }}
+        run: |
+          test -n "$CLASP_CREDENTIALS" || { echo "Missing CLASP_CREDENTIALS secret"; exit 1; }
+          test -n "$SCRIPT_ID" || { echo "Missing APPS_SCRIPT_ID variable"; exit 1; }
+          printf '%s' "$CLASP_CREDENTIALS" > "$HOME/.clasprc.json"
+          printf '{"scriptId":"%s","rootDir":"."}\n' "$SCRIPT_ID" > apps_script/.clasp.json
+
+      - name: Push source
+        working-directory: apps_script
+        run: clasp push --force
+
+      - name: Update web app deployment
+        working-directory: apps_script
+        env:
+          DEPLOYMENT_ID: ${{ vars.APPS_SCRIPT_DEPLOYMENT_ID }}
+        run: |
+          test -n "$DEPLOYMENT_ID" || { echo "Missing APPS_SCRIPT_DEPLOYMENT_ID variable; create the initial web app deployment first"; exit 1; }
+          clasp deploy --deploymentId "$DEPLOYMENT_ID" --description "GitHub Actions $GITHUB_SHA"

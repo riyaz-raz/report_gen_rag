@@ -169,8 +169,7 @@ export class GitCommitFetcher {
 
     if (validRepos.length === 0) return [];
 
-    console.log(`📂 Processing ${validRepos.length} repositories...`);
-    console.log(`   📅 Including commits from: ${this.getMonthStart()} to today`);
+    console.log(`Scanning ${validRepos.length} repositories (${this.getMonthStart()} to today)...`);
 
     const concurrency = Math.min(4, validRepos.length);
     let nextRepo = 0;
@@ -180,20 +179,22 @@ export class GitCommitFetcher {
         const repoPath = validRepos[nextRepo++];
         if (!repoPath) continue;
 
-        const name = repoPath.split(/[\\/]/).pop() ?? repoPath;
-        console.log(`   🔍 Scanning: ${name}`);
         const commits = await this.getCommitsForMonth(repoPath);
-
-        if (commits.length > 0) {
-          allCommits.push(...commits);
-          console.log(`      ✅ Found ${commits.length} commit(s)`);
-        } else {
-          console.log("      ℹ️ No commits found");
-        }
+        allCommits.push(...commits);
       }
     });
 
     await Promise.all(workers);
+
+    console.log("\nCommits by project:");
+    for (const repoPath of validRepos) {
+      const name = repoPath.split(/[\\/]/).pop() ?? repoPath;
+      const projectCommits = allCommits.filter((commit) => commit.repo_raw === name);
+      const count = projectCommits.length;
+      const label = count === 1 ? "commit" : "commits";
+      console.log(`  ${name.padEnd(28)} ${count} ${label}`);
+    }
+    console.log(`  ${"TOTAL".padEnd(28)} ${allCommits.length} ${allCommits.length === 1 ? "commit" : "commits"}`);
     return allCommits;
   }
 }

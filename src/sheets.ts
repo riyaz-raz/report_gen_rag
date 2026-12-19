@@ -42,8 +42,7 @@ export class SheetSender {
       return [0, 0];
     }
 
-    console.log(`📤 Sending ${commits.length} commits to Google Sheets...`);
-    console.log(`   🔄 Retries: ${this.retries}, Timeout: ${this.timeout}s`);
+    console.log(`Sending ${commits.length} commits to Google Sheets...`);
 
     const commitData = commits.map((commit) => ({
       repo: commit.repo,
@@ -106,7 +105,8 @@ export class SheetSender {
         const message = result.message ?? "";
 
         if (status === "success") {
-          console.log(`   ✅ Success: ${message}`);
+          console.log(`  Progress: 100% (${total}/${total})`);
+          console.log(`  ${message || "Upload complete."}`);
           return [total, total];
         } else {
           console.log(`   ❌ Server logic error: ${status} - ${message}`);
@@ -131,7 +131,8 @@ export class SheetSender {
       }
     }
 
-    console.log(`   ❌ Failed after ${this.retries} attempts`);
+    console.log(`  Progress: 0% (${total} commits not confirmed)`);
+    console.log(`  Failed after ${this.retries} attempts.`);
     return [0, total];
   }
 }

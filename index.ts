@@ -12,11 +12,8 @@ import { getCurrentMonth, getPreviousMonth } from "./src/utils.ts";
 
 function printHeader(prevMonth: boolean): void {
   const month = prevMonth ? getPreviousMonth() : getCurrentMonth();
-  console.log("🚀 report_gen_rag");
-  console.log("=".repeat(50));
-  console.log(`📅 Logging commits for: ${month}`);
-  console.log("➕ Mode: Send commits without clearing existing sheet data");
-  console.log("=".repeat(50));
+  console.log(`\nCommit report — ${month}`);
+  console.log("─".repeat(40));
 }
 
 async function main(): Promise<void> {
@@ -27,10 +24,8 @@ async function main(): Promise<void> {
   printHeader(prevMonth);
 
   // Load configuration.
-  const config = new ConfigLoader("config.json");
+  const config = new ConfigLoader();
   config.load();
-  config.printSummary();
-  console.log();
 
   // Get settings.
   const repositories = config.getRepositories();
@@ -43,17 +38,13 @@ async function main(): Promise<void> {
   const retries = (settings.retries as number | undefined) ?? 3;
 
   // Fetch commits.
-  console.log("📂 Fetching commits from repositories...");
-  console.log("-".repeat(50));
+  console.log("\nFetching commits...");
 
   const fetcher = new GitCommitFetcher(maxCommits, prevMonth);
   const allCommits = await fetcher.fetchAllRepos(repositories);
 
   if (allCommits.length === 0) {
-    console.log("\nℹ️ No commits found for this month");
-    console.log("   Sheet left unchanged");
-    console.log("=".repeat(50));
-    console.log("🏁 Done!");
+    console.log("\nNo commits found. Sheet was not changed.");
     return;
   }
 
@@ -61,27 +52,23 @@ async function main(): Promise<void> {
   allCommits.sort((a, b) => b.date.localeCompare(a.date));
 
   // Send to Google Sheets in a single request.
-  console.log("-".repeat(50));
   const sender = new SheetSender(sheetUrl, retries, timeout);
 
   const [successCount, totalCount] = await sender.sendCommits(allCommits);
 
   // Print summary.
-  console.log("\n" + "=".repeat(50));
+  console.log();
   if (successCount === totalCount && successCount > 0) {
-    const month = prevMonth ? getPreviousMonth() : getCurrentMonth();
-    console.log(`📊 Successfully logged all ${successCount} commits for ${month}`);
+    console.log(`Done: ${successCount}/${totalCount} commits sent for ${prevMonth ? getPreviousMonth() : getCurrentMonth()}.`);
   } else if (successCount > 0) {
-    console.log(`📊 Partially logged ${successCount}/${totalCount} commits for ${getCurrentMonth()}`);
-    console.log("💡 Run the script again to retry failed commits");
+    console.log(`Partial success: ${successCount}/${totalCount} commits sent.`);
+    console.log("Run the script again to retry.");
   } else if (successCount === 0 && totalCount > 0) {
-    console.log("❌ Failed to log commits. Check your configuration and network.");
-    console.log(`💡 Try increasing 'timeout' in config (currently ${timeout}s)`);
+    console.log("Failed to send commits. Check the sheet URL, network, and timeout setting.");
     process.exit(1);
   } else {
-    console.log("📊 No commits to send; sheet left unchanged");
+    console.log("No commits to send; sheet was not changed.");
   }
-  console.log("🏁 Done!");
 }
 
 try {

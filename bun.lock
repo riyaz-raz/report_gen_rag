@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "google_sheet_gen_2",
+      "name": "report_gen_rag",
       "devDependencies": {
         "@types/bun": "latest",
       },

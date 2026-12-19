@@ -1,5 +1,5 @@
 /**
- * Git Commit Logger - Logs git commits to Google Sheets.
+ * report_gen_rag - Logs repository commits to Google Sheets.
  *
  * Usage:
  *   bun run index.ts
@@ -12,7 +12,7 @@ import { getCurrentMonth, getPreviousMonth } from "./src/utils.ts";
 
 function printHeader(prevMonth: boolean): void {
   const month = prevMonth ? getPreviousMonth() : getCurrentMonth();
-  console.log("🚀 Git Commit Logger");
+  console.log("🚀 report_gen_rag");
   console.log("=".repeat(50));
   console.log(`📅 Logging commits for: ${month}`);
   console.log("➕ Mode: Send commits without clearing existing sheet data");

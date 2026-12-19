@@ -1,6 +1,6 @@
-# google_sheet_gen_2
+# report_gen_rag
 
-Git commit logger that sends data to Google Sheets — a TypeScript/Bun migration of the Python `google_sheet_gen` project.
+Git commit logger that sends repository commit data to Google Sheets.
 
 It fetches commits from the current month across multiple repositories and posts them to a Google Sheet via a web app. Runs with no matching commits leave the sheet unchanged. The client sends each commit's full Git hash so the web app can use it as a stable deduplication key; the web app must append only hashes not already present to provide safe incremental updates.
 

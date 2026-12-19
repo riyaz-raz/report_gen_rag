@@ -1,5 +1,5 @@
 {
-  "name": "google_sheet_gen_2",
+  "name": "report_gen_rag",
   "module": "index.ts",
   "type": "module",
   "private": true,

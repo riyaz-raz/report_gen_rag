@@ -2,10 +2,8 @@ name: Deploy Apps Script
 
 on:
   push:
-    branches: [main]
-    paths:
-      - "apps_script/**"
-      - ".github/workflows/deploy-apps-script.yml"
+    tags:
+      - "apps-script-v*"
   workflow_dispatch:
 
 permissions:

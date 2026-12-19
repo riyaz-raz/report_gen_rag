@@ -2,31 +2,25 @@
 
 This standalone Apps Script web app keeps the existing seven-column layout, appends commits in a batch, and skips commits whose full Git hash is already in the sheet. It never clears existing rows. Existing `Hash: abc12345` remarks from the old script are also recognized by their 8-character prefix during migration.
 
-## Initial setup
+## Existing Apps Script project setup
 
-1. Create a standalone project at [script.google.com](https://script.google.com) in the Google account that can edit the destination spreadsheet.
-2. Copy the Apps Script project ID from **Project Settings**.
-3. Install and authenticate `clasp` locally, then clone/link the Apps Script project. From this repository root:
+This repository is linked locally to the existing Apps Script project using the ignored `apps_script/.clasp.json`. The tracked manifest preserves the existing deployment settings (`Asia/Kolkata`, execute as the deploying user, anonymous web-app access).
 
-   ```sh
-   npm install --global @google/clasp
-   clasp login
-   cd apps_script
-   clasp clone YOUR_SCRIPT_ID
-   ```
+The local handler is intentionally different from the old deployed handler: it no longer clears the sheet, expects `full_hash` instead of `hash`, and writes to the tab named by Script Property `SHEET_NAME` (default `Commits`) in the spreadsheet identified by `SPREADSHEET_ID`. Confirm these properties point to the correct spreadsheet and tab before pushing. The old handler used the active tab, so this change could target a different tab if `SHEET_NAME` is wrong.
 
-   Keep the downloaded `.clasp.json` local; it is ignored by Git. Ensure `Code.js` and `appsscript.json` in this folder are the tracked versions, then run `clasp push`.
-4. In Apps Script **Project Settings → Script Properties**, add:
-   - `SPREADSHEET_ID`: the ID between `/d/` and `/edit` in the target Google Sheets URL.
-   - `SHEET_NAME`: optional tab name; defaults to `Commits`.
-5. In the Apps Script editor, choose **Deploy → New deployment → Web app**. Choose an execution identity that has access to the spreadsheet and an access policy compatible with the client. Authorize the requested permissions.
-6. Put the web app URL ending in `/exec` in the ignored local `config.local.json` as `google_sheet_url`.
+To inspect the local/remote differences without pushing, from this directory run:
 
-The TypeScript client does not sign in to Google. If the web app requires Google authentication, plain `fetch` from this client will not authenticate. Avoid making a sensitive sheet publicly accessible; use an appropriate access-control design for your environment.
+```sh
+clasp status
+```
+
+After reviewing the differences and confirming the target tab, push manually with `clasp push` from `apps_script/`. Do not use `clasp clone` in this folder again; clone has already been done separately to avoid overwriting the repository source. Then update the existing deployment or let the configured GitHub Actions workflow update it.
+
+Put the existing web app URL ending in `/exec` in the ignored local `config.local.json` as `google_sheet_url`. The TypeScript client does not sign in to Google, so the existing anonymous access setting allows it to POST without Google authentication. Only keep anonymous access if public access to the endpoint is acceptable.
 
 ## GitHub Actions CI/CD
 
-The workflow at `.github/workflows/deploy-apps-script.yml` pushes source changes and updates an existing web-app deployment. First create the web-app deployment manually as above, then configure these GitHub repository settings:
+The workflow at `.github/workflows/deploy-apps-script.yml` pushes source changes and updates the existing web-app deployment. Configure these GitHub repository settings:
 
 - Variable `APPS_SCRIPT_ID`: Apps Script project ID.
 - Variable `APPS_SCRIPT_DEPLOYMENT_ID`: deployment ID shown in **Deploy → Manage deployments** (not the `/exec` URL).

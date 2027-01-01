@@ -164,5 +164,18 @@ export function isInCurrentMonth(dateStr: string): boolean {
  * Pass offset = -1 for the previous month.
  */
 export function getMonthStartForGit(offset = 0): string {
-  return strftime(getMonthStart(offset), "%Y-%m-%d");
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+  const date = [
+    start.getFullYear(),
+    String(start.getMonth() + 1).padStart(2, "0"),
+    String(start.getDate()).padStart(2, "0"),
+  ].join("-");
+  const offsetMinutes = -start.getTimezoneOffset();
+  const sign = offsetMinutes >= 0 ? "+" : "-";
+  const absoluteOffset = Math.abs(offsetMinutes);
+  const offsetHours = String(Math.floor(absoluteOffset / 60)).padStart(2, "0");
+  const offsetRemainder = String(absoluteOffset % 60).padStart(2, "0");
+
+  return `${date}T00:00:00${sign}${offsetHours}:${offsetRemainder}`;
 }

@@ -19,8 +19,11 @@ interface SheetPayload {
 interface SheetResponse {
   status?: string;
   message?: string;
-  [key: string]: unknown;
+  appended?: number;
+  skipped?: number;
 }
+
+const BATCH_SIZE = 100;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -53,12 +56,32 @@ export class SheetSender {
       date: commit.date,
     }));
 
-    const payload: SheetPayload = { action: "update_commits", commits: commitData };
-    return this.sendRequest(payload);
+    let acknowledged = 0;
+    let appended = 0;
+    let skipped = 0;
+    const batchCount = Math.ceil(commitData.length / BATCH_SIZE);
+
+    for (let start = 0; start < commitData.length; start += BATCH_SIZE) {
+      const batch = commitData.slice(start, start + BATCH_SIZE);
+      const batchNumber = Math.floor(start / BATCH_SIZE) + 1;
+      console.log(`  Batch ${batchNumber}/${batchCount}: ${batch.length} commits`);
+
+      const result = await this.sendRequest({ action: "update_commits", commits: batch });
+      if (!result) break;
+
+      acknowledged += batch.length;
+      appended += result.appended ?? batch.length;
+      skipped += result.skipped ?? 0;
+      const percent = Math.round((acknowledged / commitData.length) * 100);
+      console.log(`  Progress: ${percent}% (${acknowledged}/${commitData.length})`);
+    }
+
+    console.log(`  Added: ${appended}; already present/skipped: ${skipped}`);
+    return [acknowledged, commitData.length];
   }
 
   /** Send an HTTP request with retry logic. */
-  private async sendRequest(payload: SheetPayload): Promise<[number, number]> {
+  private async sendRequest(payload: SheetPayload): Promise<SheetResponse | null> {
     const total = payload.commits.length;
 
     for (let attempt = 0; attempt < this.retries; attempt++) {
@@ -81,7 +104,10 @@ export class SheetSender {
           result = JSON.parse(text) as SheetResponse;
         } catch {
           console.log(`   ❌ Invalid JSON response: ${text.slice(0, 100)}`);
-          if (attempt < this.retries - 1) await sleep(2 ** (attempt + 1) * 1000);
+          if (attempt < this.retries - 1) {
+            console.log(`      Retrying in ${2 ** (attempt + 1)}s...`);
+            await sleep(2 ** (attempt + 1) * 1000);
+          }
           continue;
         }
 
@@ -97,7 +123,8 @@ export class SheetSender {
 
         // Handle 4xx client errors (not retryable).
         if (!response.ok) {
-          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+          console.log(`   ❌ HTTP ${response.status}: ${response.statusText}`);
+          return null;
         }
 
         // Success path.
@@ -105,17 +132,17 @@ export class SheetSender {
         const message = result.message ?? "";
 
         if (status === "success") {
-          console.log(`  Progress: 100% (${total}/${total})`);
-          console.log(`  ${message || "Upload complete."}`);
-          return [total, total];
-        } else {
-          console.log(`   ❌ Server logic error: ${status} - ${message}`);
-          if (attempt < this.retries - 1) {
-            console.log(`      🔄 Retrying in ${2 ** (attempt + 1)}s...`);
-            await sleep(2 ** (attempt + 1) * 1000);
+          if (result.appended === undefined || result.skipped === undefined) {
+            console.log(`  Batch accepted (${total} commits).`);
+          } else {
+            console.log(`  Batch result: ${result.appended} added, ${result.skipped} already present.`);
           }
-          continue;
+          if (message) console.log(`  ${message}`);
+          return result;
         }
+
+        console.log(`   ❌ Request rejected: ${status} - ${message || "No details returned"}`);
+        return null;
       } catch (err) {
         if ((err as Error).name === "AbortError") {
           console.log(`   ⏰ Timeout (attempt ${attempt + 1}/${this.retries})`);
@@ -123,7 +150,7 @@ export class SheetSender {
           console.log(`   ❌ Request failed: ${(err as Error).message}`);
         }
         if (attempt < this.retries - 1) {
-          console.log(`      🔄 Retrying in ${2 ** (attempt + 1)}s...`);
+          console.log(`      Retrying in ${2 ** (attempt + 1)}s...`);
           await sleep(2 ** (attempt + 1) * 1000);
         }
       } finally {
@@ -131,8 +158,7 @@ export class SheetSender {
       }
     }
 
-    console.log(`  Progress: 0% (${total} commits not confirmed)`);
-    console.log(`  Failed after ${this.retries} attempts.`);
-    return [0, total];
+    console.log(`  Batch failed: ${total} commits not confirmed after ${this.retries} attempts.`);
+    return null;
   }
 }
